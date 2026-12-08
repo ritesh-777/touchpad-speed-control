@@ -101,7 +101,7 @@ Follow [Conventional Commits](https://www.conventionalcommits.org/):
    ```
 
 6. Make changes. GNOME Shell keeps an extension's code loaded until the session ends, so:
-   - changes to `extension.js`, `factorResolver.js` or `wsf.js` need a log out and back in;
+   - changes to `extension.js`, `factorResolver.js`, `windowApp.js` or `wsf.js` need a log out and back in;
    - changes to `prefs.js` apply the next time the preferences window opens:
      ```bash
      gnome-extensions prefs touchpad-speed-control@ritesh
@@ -121,6 +121,7 @@ Follow [Conventional Commits](https://www.conventionalcommits.org/):
 | `factorResolver.js` | Chooses an app's speed: exact ID, wildcard rules, partial match, global; matched-app factors from calibration (shared, unit tested) |
 | `calibration.js` | Measures how far an app scrolls per unit of touchpad scroll (GNOME Shell only) |
 | `scrollShift.js` | Finds how far content moved between two captures (unit tested) |
+| `windowApp.js` | Decides which app a window counts as, giving dialogs from another process (e.g. file choosers) their own app (unit tested) |
 | `wsf.js` | Finds the `wsf` binary and reads `wsf status` (shared) |
 | `tests/` | Unit tests, run with `gjs -m` |
 | `schemas/*.gschema.xml` | GSettings schema definition |

@@ -97,6 +97,8 @@ The extension detects which application you're interacting with using two method
 
 2. **Cursor Tracking** — When you hover over an unfocused window and scroll (GNOME's "scroll focus follows mouse" behavior), the extension detects the window under your cursor and applies the correct factor.
 
+Dialogs normally scroll at the speed of the app they belong to. A dialog drawn by another program is treated as that program instead: a file chooser opened from Chrome is drawn by Files, so it scrolls at the Files speed. If the program has no app entry, the dialog uses the global speed, or a speed set for its window class.
+
 Calibration measures an app by sending a short, slow two-finger scroll to its window through a virtual pointer, capturing a strip of the window before and after, and finding how far the content moved. It repeats with twice the scroll and only accepts a result when the content moved twice as far. Virtual scroll events reach the app without passing through WSF, so the measurement does not depend on the factor currently applied.
 
 Scroll factors are cached and only updated when the application changes, minimizing system overhead.

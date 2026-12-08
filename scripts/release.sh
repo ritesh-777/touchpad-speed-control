@@ -26,6 +26,7 @@ RELEASE_FILES=(
     prefs.js
     scrollShift.js
     schemas/org.gnome.shell.extensions.touchpad-speed-control.gschema.xml
+    windowApp.js
     wsf.js
 )
 

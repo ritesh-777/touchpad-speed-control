@@ -14,6 +14,7 @@ import * as QuickSettings from 'resource:///org/gnome/shell/ui/quickSettings.js'
 
 import {cancelCalibration, measureWindowGain, resetCalibration, wait} from './calibration.js';
 import {applyMatchedFactors, horizontalMatchingGains, normalizeAppId, resolveFactor} from './factorResolver.js';
+import {windowApp} from './windowApp.js';
 import {findWSFPath, isWSFActive} from './wsf.js';
 
 const FACTOR_MIN = 0.05;
@@ -219,10 +220,9 @@ export default class TouchpadSpeedControlExtension extends Extension {
         }
 
         const window = this._windowUnderCursor ?? global.display.focus_window;
-        const app = window && this._windowTracker.get_window_app(window);
-        if (!app)
+        const appId = window && this._windowApp(window).appId;
+        if (!appId)
             return;
-        const appId = app.get_id();
         const v = this._resolveFactor('v', appId);
         const h = this._resolveFactor('h', appId);
         this._log(`${appId}: V=${v} H=${h}`);
@@ -409,8 +409,16 @@ export default class TouchpadSpeedControlExtension extends Extension {
     // stable ID to store a factor under
     _focusedApp() {
         const window = global.display.focus_window;
-        const app = window && this._windowTracker?.get_window_app(window);
+        const app = window && this._windowTracker && this._windowApp(window).app;
         return app && !app.get_id().startsWith('window:') ? app : null;
+    }
+
+    // The app whose speed applies to `window`; see windowApp.js for dialogs
+    _windowApp(window) {
+        const appSystem = Shell.AppSystem.get_default();
+        return windowApp(window,
+            w => this._windowTracker.get_window_app(w),
+            wmClass => appSystem.lookup_startup_wmclass(wmClass) ?? appSystem.lookup_desktop_wmclass(wmClass));
     }
 
     _appName(appId) {
