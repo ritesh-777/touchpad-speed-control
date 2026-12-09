@@ -7,22 +7,13 @@ import Gtk from 'gi://Gtk';
 
 import {ExtensionPreferences, gettext as _} from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
 
-import {applyMatchedFactors, calibrationFromJson, horizontalMatchingGains, isPattern, normalizeAppId, resolveFactor, validatePattern} from './factorResolver.js';
+import {applyMatchedFactors, calibrationFromJson, horizontalMatchingGains, isPattern, normalizeAppId, resolveFactor, splitChangedApps, validatePattern} from './factorResolver.js';
 import {findWSFPath, isWSFActive} from './wsf.js';
 
 const FACTOR_MIN = 0.05;
 const FACTOR_MAX = 2.0;
 const FACTOR_STEP = 0.01;
 const WSF_URL = 'https://github.com/daniel-g-carrasco/wayland-scroll-factor';
-
-// Listed first in the app lists: apps whose scrolling usually needs tuning
-const KNOWN_APPS = new Set([
-    'chrome', 'google-chrome-stable', 'google-chrome-unstable', 'google-chrome-beta', 'google-chrome-dev',
-    'com.google.Chrome', 'com.google.Chrome.unstable', 'firefox', 'firefox-developer', 'firefox-nightly',
-    'code', 'code-url-handler', 'org.gnome.Terminal', 'telegram-desktop', 'discord', 'slack',
-    'org.gnome.Nautilus', 'org.gnome.TextEditor', 'org.gnome.gedit', 'okular', 'org.gnome.Evince',
-    'com.github.johnfactotum.Foliate',
-]);
 
 const AXES = {
     v: {name: 'Vertical', factors: 'app-factors', global: 'global-factor', other: 'h'},
@@ -198,15 +189,22 @@ class SettingsUI {
 
         const apps = new Adw.PreferencesGroup({title: _('Applications')});
         const search = new Gtk.SearchEntry({placeholder_text: _('Search applications'), margin_bottom: 12});
-        const list = new Gtk.ListBox({selection_mode: Gtk.SelectionMode.NONE, css_classes: ['boxed-list']});
-        list.set_filter_func(row => {
+        apps.add(search);
+        const matches = row => {
             const text = search.text.toLowerCase();
             return row.app.name.toLowerCase().includes(text) || row.app.id.toLowerCase().includes(text);
-        });
-        search.connect('search-changed', () => list.invalidate_filter());
-        apps.add(search);
-        apps.add(list);
-        this._lists[axis] = list;
+        };
+        // Apps with a speed of their own first, then the rest
+        this._lists[axis] = {};
+        for (const [section, title] of [['changed', _('Changed speed')], ['rest', _('Using the global speed')]]) {
+            const label = new Gtk.Label({label: title, xalign: 0, css_classes: ['heading'], margin_bottom: 6});
+            const list = new Gtk.ListBox({selection_mode: Gtk.SelectionMode.NONE, css_classes: ['boxed-list'], margin_bottom: 12});
+            list.set_filter_func(matches);
+            search.connect('search-changed', () => list.invalidate_filter());
+            apps.add(label);
+            apps.add(list);
+            this._lists[axis][section] = {label, list};
+        }
         page.add(apps);
 
         this._render(axis);
@@ -269,8 +267,7 @@ class SettingsUI {
             if (base !== id && apps.has(base) && / %[uU]\b/.test(app.exec))
                 apps.delete(id);
         }
-        return [...apps.values()].sort((a, b) =>
-            (KNOWN_APPS.has(b.id) - KNOWN_APPS.has(a.id)) || a.name.localeCompare(b.name));
+        return [...apps.values()].sort((a, b) => a.name.localeCompare(b.name));
     }
 
     _render(axis) {
@@ -290,12 +287,18 @@ class SettingsUI {
             });
         };
 
-        const list = this._lists[axis];
-        list.remove_all();
-        for (const app of this._apps) {
-            const appRow = row(app.name, app.id, {gicon: app.gicon ?? null, iconName: app.gicon ? null : 'application-x-executable'});
-            appRow.app = app;
-            list.append(appRow);
+        const sections = splitChangedApps(this._apps, factors, globalFactor);
+        for (const [section, apps] of Object.entries(sections)) {
+            const {label, list} = this._lists[axis][section];
+            list.remove_all();
+            for (const app of apps) {
+                const appRow = row(app.name, app.id, {gicon: app.gicon ?? null, iconName: app.gicon ? null : 'application-x-executable'});
+                appRow.app = app;
+                list.append(appRow);
+            }
+            list.visible = apps.length > 0;
+            // Headings only matter when there are two sections
+            label.visible = sections.changed.length > 0 && apps.length > 0;
         }
 
         for (const ruleRow of this._ruleRows[axis])
