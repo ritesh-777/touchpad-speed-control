@@ -76,9 +76,7 @@ export function resolveFactor(factors, appId, globalFactor) {
     return {factor: globalFactor, source: 'global', key: null};
 }
 
-// Splits apps into those scrolling at a speed other than the global one, which
-// the preferences list first, and the rest, keeping their order. Speeds are
-// compared at the sliders' 0.01 resolution.
+// Speeds are compared at the sliders' 0.01 resolution
 export function splitChangedApps(apps, factors, globalFactor) {
     const changed = [];
     const rest = [];

@@ -14,7 +14,6 @@ import * as QuickSettings from 'resource:///org/gnome/shell/ui/quickSettings.js'
 
 import {cancelCalibration, measureWindowGain, resetCalibration, wait} from './calibration.js';
 import {applyMatchedFactors, horizontalMatchingGains, normalizeAppId, resolveFactor} from './factorResolver.js';
-import {windowApp} from './windowApp.js';
 import {findWSFPath, isWSFActive} from './wsf.js';
 
 const FACTOR_MIN = 0.05;
@@ -413,12 +412,19 @@ export default class TouchpadSpeedControlExtension extends Extension {
         return app && !app.get_id().startsWith('window:') ? app : null;
     }
 
-    // The app whose speed applies to `window`; see windowApp.js for dialogs
+    // GNOME Shell credits a dialog to its parent's app, but one from another
+    // process, like the file chooser that Files draws for Chrome, has its own
     _windowApp(window) {
-        const appSystem = Shell.AppSystem.get_default();
-        return windowApp(window,
-            w => this._windowTracker.get_window_app(w),
-            wmClass => appSystem.lookup_startup_wmclass(wmClass) ?? appSystem.lookup_desktop_wmclass(wmClass));
+        const parent = window.get_transient_for();
+        const wmClass = window.get_wm_class();
+        const pid = window.get_pid();
+        if (parent && wmClass && pid > 0 && parent.get_pid() > 0 && pid !== parent.get_pid()) {
+            const appSystem = Shell.AppSystem.get_default();
+            const app = appSystem.lookup_startup_wmclass(wmClass) ?? appSystem.lookup_desktop_wmclass(wmClass);
+            return {app, appId: app?.get_id() ?? wmClass};
+        }
+        const app = this._windowTracker.get_window_app(window);
+        return {app, appId: app?.get_id() ?? null};
     }
 
     _appName(appId) {

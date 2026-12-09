@@ -16,9 +16,7 @@ cd "$(dirname "$0")/.."
 # The exact files uploaded to extensions.gnome.org. Icons, install.sh and the
 # compiled schema are deliberately left out (earlier GNOME review feedback).
 RELEASE_FILES=(
-    CONTRIBUTING.md
     LICENSE
-    README.md
     calibration.js
     extension.js
     factorResolver.js
@@ -26,7 +24,6 @@ RELEASE_FILES=(
     prefs.js
     scrollShift.js
     schemas/org.gnome.shell.extensions.touchpad-speed-control.gschema.xml
-    windowApp.js
     wsf.js
 )
 
