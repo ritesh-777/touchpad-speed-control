@@ -2,7 +2,7 @@
   "uuid": "touchpad-speed-control@ritesh",
   "name": "Touchpad Speed Control",
   "description": "Per-app touchpad scroll speed for GNOME on Wayland.\n\nGNOME has no setting for touchpad scroll speed, and apps scroll very differently: a swipe in Firefox or Chrome goes much further than in GTK 4 apps. Wayland Scroll Factor (WSF) can scale scrolling, but only for everything at once.\n\nThis extension sets the WSF factor for the app under the pointer (or the focused app), separately for vertical and horizontal scrolling.\n\nFeatures:\n• Vertical and horizontal speeds per app, and rules with wildcards such as brave-*\n• Calibration: measures how far each app scrolls and matches it to one reference app. It runs only when you choose it from the menu: it sends a short scroll to the focused window, compares a strip of the window, held in memory, before and after, then scrolls it back. Only the measured number is stored.\n• Quick Settings tile showing the applied speeds, with − / + for the focused app\n• Optional top bar indicator\n• Export and import of all settings\n\nRequires Wayland Scroll Factor (WSF): https://github.com/daniel-g-carrasco/wayland-scroll-factor\nAfter installing it, run \"wsf enable\" and log out and back in. The extension tells you if WSF is missing or not active.",
-  "version": 7,
+  "version": 8,
   "shell-version": [
     "46",
     "47",
