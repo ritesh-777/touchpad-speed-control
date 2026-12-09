@@ -7,12 +7,9 @@ import Gtk from 'gi://Gtk';
 
 import {ExtensionPreferences, gettext as _} from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
 
-import {applyMatchedFactors, calibrationFromJson, horizontalMatchingGains, isPattern, normalizeAppId, resolveFactor, splitChangedApps, validatePattern} from './factorResolver.js';
+import {FACTOR_MAX, FACTOR_MIN, FACTOR_STEP, applyMatchedFactors, calibrationFromJson, horizontalMatchingGains, isPattern, normalizeAppId, resolveFactor, splitChangedApps, validatePattern} from './factorResolver.js';
 import {findWSFPath, isWSFActive} from './wsf.js';
 
-const FACTOR_MIN = 0.05;
-const FACTOR_MAX = 2.0;
-const FACTOR_STEP = 0.01;
 const WSF_URL = 'https://github.com/daniel-g-carrasco/wayland-scroll-factor';
 
 const AXES = {
@@ -81,9 +78,7 @@ class SettingsUI {
         window.add(this._buildAxisPage('v'));
         window.add(this._buildAxisPage('h'));
 
-        // Speeds also change outside this window: in Quick Settings, by
-        // calibration, and when the extension keeps matched apps in step with
-        // the reference
+        // Quick Settings and calibration also change speeds
         this._factorHandlers = Object.entries(AXES).flatMap(([axis, {factors, global}]) =>
             [factors, global].map(key => this._settings.connect(`changed::${key}`, () => this._scheduleRefresh(axis))));
         window.connect('notify::visible-page', () => {
@@ -213,7 +208,6 @@ class SettingsUI {
             const text = search.text.toLowerCase();
             return row.app.name.toLowerCase().includes(text) || row.app.id.toLowerCase().includes(text);
         };
-        // Apps with a speed of their own first, then the rest
         this._lists[axis] = {};
         for (const [section, title] of [['changed', _('Changed speed')], ['rest', _('Using the global speed')]]) {
             const label = new Gtk.Label({label: title, xalign: 0, css_classes: ['heading'], margin_bottom: 6});
@@ -271,11 +265,6 @@ class SettingsUI {
             adjustment.value = newValue;
             row.quiet = false;
         };
-        row.setTooltip = text => {
-            label.tooltip_text = text;
-        };
-        // A change waiting to be saved: the user is adjusting this row
-        row.isEditing = () => source !== 0;
         return row;
     }
 
@@ -307,7 +296,7 @@ class SettingsUI {
             const factorRow = this._factorRow({
                 title,
                 value: resolved.factor,
-                tooltip: this._sourceTooltip(resolved),
+                tooltip: ['pattern', 'partial'].includes(resolved.source) ? _('Set by %s').replace('%s', resolved.key) : null,
                 onChange: value => this._setAppFactor(axis, id, value),
                 ...extra,
             });
@@ -326,7 +315,6 @@ class SettingsUI {
                 list.append(appRow);
             }
             list.visible = apps.length > 0;
-            // Headings only matter when there are two sections
             label.visible = sections.changed.length > 0 && apps.length > 0;
         }
 
@@ -343,12 +331,7 @@ class SettingsUI {
         this._stale[axis] = false;
     }
 
-    _sourceTooltip(resolved) {
-        return ['pattern', 'partial'].includes(resolved.source) ? _('Set by %s').replace('%s', resolved.key) : null;
-    }
-
-    // Changes often come in bursts (several keys, or the extension answering
-    // a write from this window), so they are handled once, when idle
+    // Calibration writes several keys at once
     _scheduleRefresh(axis) {
         this._refreshSources[axis] ??= GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
             delete this._refreshSources[axis];
@@ -357,29 +340,19 @@ class SettingsUI {
         });
     }
 
-    // A tab that is not showing is redrawn, which also regroups its apps. The
-    // tab in view only gets the new values, so no row moves while it may be
-    // in use; it is redrawn the next time it is shown. A slider being
-    // adjusted keeps its value.
+    // The tab in view only gets new values, so no row moves under the pointer;
+    // it is regrouped when shown again
     _refresh(axis) {
-        const {factors: key, global} = AXES[axis];
-        const factors = this._settings.get_value(key).deep_unpack();
-        const rules = Object.keys(factors).filter(isPattern).sort();
-        const shownRules = this._ruleRows[axis].map(ruleRow => ruleRow.factorId);
-        if (this._window.visible_page !== this._pages[axis] || rules.join('\n') !== shownRules.join('\n')) {
+        if (this._window.visible_page !== this._pages[axis]) {
             this._render(axis);
             return;
         }
-
+        const {factors: key, global} = AXES[axis];
+        const factors = this._settings.get_value(key).deep_unpack();
         const globalFactor = this._settings.get_double(global);
-        if (!this._globalRows[axis].isEditing())
-            this._globalRows[axis].setValue(globalFactor);
-        for (const factorRow of this._rows[axis]) {
-            const resolved = resolveFactor(factors, factorRow.factorId, globalFactor);
-            factorRow.setTooltip(this._sourceTooltip(resolved));
-            if (!factorRow.isEditing())
-                factorRow.setValue(resolved.factor);
-        }
+        this._globalRows[axis].setValue(globalFactor);
+        for (const factorRow of this._rows[axis])
+            factorRow.setValue(resolveFactor(factors, factorRow.factorId, globalFactor).factor);
         this._stale[axis] = true;
     }
 
@@ -466,7 +439,7 @@ class SettingsUI {
                 'Matched apps then follow the reference app\'s speed. For sideways scrolling, also choose ' +
                 '"Measure horizontal scrolling" on something that scrolls sideways.'),
         });
-        // Calibration runs from the tile's menu, so it is impossible without the tile
+        // Calibration runs from the tile's menu
         const tileOff = new Adw.ActionRow({
             title: _('The Quick Settings tile is turned off'),
             subtitle: _('Turn on "Quick Settings tile" above to calibrate.'),
