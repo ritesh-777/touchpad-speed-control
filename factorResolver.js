@@ -76,6 +76,19 @@ export function resolveFactor(factors, appId, globalFactor) {
     return {factor: globalFactor, source: 'global', key: null};
 }
 
+// Splits apps into those scrolling at a speed other than the global one, which
+// the preferences list first, and the rest, keeping their order. Speeds are
+// compared at the sliders' 0.01 resolution.
+export function splitChangedApps(apps, factors, globalFactor) {
+    const changed = [];
+    const rest = [];
+    for (const app of apps) {
+        const {factor} = resolveFactor(factors, app.id, globalFactor);
+        (Math.abs(factor - globalFactor) >= 0.005 ? changed : rest).push(app);
+    }
+    return {changed, rest};
+}
+
 // A gain is the logical pixels an app scrolls per unit of touchpad scroll.
 // Two apps feel the same when gain × factor is equal, so this is the factor
 // that matches the reference, rounded and clamped to WSF's range.

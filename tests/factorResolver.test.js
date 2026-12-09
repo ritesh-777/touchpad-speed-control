@@ -1,6 +1,6 @@
 // Unit tests for factorResolver.js. Run with: gjs -m tests/factorResolver.test.js
 
-import {applyMatchedFactors, calibrationFromJson, factorForGain, horizontalMatchingGains, isPattern, matchesPattern, normalizeAppId, resolveFactor, validatePattern} from '../factorResolver.js';
+import {applyMatchedFactors, calibrationFromJson, factorForGain, horizontalMatchingGains, isPattern, matchesPattern, normalizeAppId, resolveFactor, splitChangedApps, validatePattern} from '../factorResolver.js';
 
 let failures = 0;
 let count = 0;
@@ -142,6 +142,21 @@ check('bad values are dropped', calibrationFromJson({
 check('the reference is not also matched', calibrationFromJson({
     gains: {'a.desktop': 2.0}, reference: 'a.desktop', matched: ['a.desktop'],
 }).matched, []);
+
+// splitChangedApps
+const ids = ({changed, rest}) => [changed.map(app => app.id), rest.map(app => app.id)];
+const listed = [{id: 'brave-x-Default'}, {id: 'firefox'}, {id: 'google-chrome'}, {id: 'org.gnome.Nautilus'}, {id: 'zotero'}];
+check('apps differing from the global speed come first, order kept',
+    ids(splitChangedApps(listed, {'google-chrome': 0.08, 'zotero': 0.25, 'firefox': 0.45}, 0.45)),
+    [['google-chrome', 'zotero'], ['brave-x-Default', 'firefox', 'org.gnome.Nautilus']]);
+check('an entry equal to the global speed is not a change',
+    ids(splitChangedApps([{id: 'firefox'}], {'firefox': 1.0}, 1.0)), [[], ['firefox']]);
+check('speeds equal at 0.01 resolution count as unchanged',
+    ids(splitChangedApps([{id: 'a'}], {'a': 0.45}, 0.4499999999999995)), [[], ['a']]);
+check('a speed set by a rule counts as changed',
+    ids(splitChangedApps(listed, {'brave-*': 0.3}, 1.0)), [['brave-x-Default'], ['firefox', 'google-chrome', 'org.gnome.Nautilus', 'zotero']]);
+check('nothing changed: everything in the rest',
+    ids(splitChangedApps(listed, {}, 1.0)), [[], listed.map(app => app.id)]);
 
 print(`${count - failures}/${count} passed`);
 if (failures) imports.system.exit(1);
