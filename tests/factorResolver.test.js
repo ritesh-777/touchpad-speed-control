@@ -79,8 +79,8 @@ check('tie broken alphabetically', resolve({'b*': 0.1, 'a*': 0.2, '*c': 0.3}, 'a
 // factorForGain: gain × factor is kept equal to the reference's
 check('Chrome matched to Text Editor at 0.45', factorForGain(13.17, 2.0, 0.45), 0.07);
 check('same gain keeps the reference factor', factorForGain(2.0, 2.0, 0.45), 0.45);
-check('clamped to the WSF minimum', factorForGain(500, 2.0, 0.1), 0.05);
-check('clamped to the WSF maximum', factorForGain(0.1, 2.0, 1.0), 5.0);
+check('clamped to the minimum', factorForGain(500, 2.0, 0.1), 0.05);
+check('clamped to the maximum', factorForGain(0.1, 2.0, 1.0), 2.0);
 
 // applyMatchedFactors
 const gains = {'org.gnome.TextEditor.desktop': 2.0, 'google-chrome.desktop': 13.17, 'zotero.desktop': 4.0};

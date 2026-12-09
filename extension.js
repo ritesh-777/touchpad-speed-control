@@ -13,12 +13,8 @@ import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 import * as QuickSettings from 'resource:///org/gnome/shell/ui/quickSettings.js';
 
 import {cancelCalibration, measureWindowGain, resetCalibration, wait} from './calibration.js';
-import {applyMatchedFactors, horizontalMatchingGains, normalizeAppId, resolveFactor} from './factorResolver.js';
+import {FACTOR_MAX, FACTOR_MIN, FACTOR_STEP, applyMatchedFactors, horizontalMatchingGains, normalizeAppId, resolveFactor} from './factorResolver.js';
 import {findWSFPath, isWSFActive} from './wsf.js';
-
-const FACTOR_MIN = 0.05;
-const FACTOR_MAX = 2.0;
-const FACTOR_STEP = 0.01;
 
 const FACTOR_KEYS = [
     'app-factors', 'h-app-factors', 'global-factor', 'h-global-factor',

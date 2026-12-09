@@ -7,6 +7,10 @@
 // rules with wildcards ("brave-*"): * matches any run of characters and ?
 // one character, against the whole ID, ignoring case.
 
+export const FACTOR_MIN = 0.05;
+export const FACTOR_MAX = 2.0;
+export const FACTOR_STEP = 0.01;
+
 const compare = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 const literalLength = pattern => pattern.replace(/[*?]/g, '').length;
 const starCount = pattern => pattern.split('*').length - 1;
@@ -89,10 +93,10 @@ export function splitChangedApps(apps, factors, globalFactor) {
 
 // A gain is the logical pixels an app scrolls per unit of touchpad scroll.
 // Two apps feel the same when gain × factor is equal, so this is the factor
-// that matches the reference, rounded and clamped to WSF's range.
+// that matches the reference, rounded and clamped to the sliders' range.
 export function factorForGain(appGain, referenceGain, referenceFactor) {
     const factor = referenceGain * referenceFactor / appGain;
-    return Math.min(5.0, Math.max(0.05, Math.round(factor * 100) / 100));
+    return Math.min(FACTOR_MAX, Math.max(FACTOR_MIN, Math.round(factor * 100) / 100));
 }
 
 // Returns a copy of `factors` with every matched app following the reference,

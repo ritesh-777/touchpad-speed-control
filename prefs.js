@@ -7,12 +7,9 @@ import Gtk from 'gi://Gtk';
 
 import {ExtensionPreferences, gettext as _} from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
 
-import {applyMatchedFactors, calibrationFromJson, horizontalMatchingGains, isPattern, normalizeAppId, resolveFactor, splitChangedApps, validatePattern} from './factorResolver.js';
+import {FACTOR_MAX, FACTOR_MIN, FACTOR_STEP, applyMatchedFactors, calibrationFromJson, horizontalMatchingGains, isPattern, normalizeAppId, resolveFactor, splitChangedApps, validatePattern} from './factorResolver.js';
 import {findWSFPath, isWSFActive} from './wsf.js';
 
-const FACTOR_MIN = 0.05;
-const FACTOR_MAX = 2.0;
-const FACTOR_STEP = 0.01;
 const WSF_URL = 'https://github.com/daniel-g-carrasco/wayland-scroll-factor';
 
 const AXES = {
