@@ -16,9 +16,9 @@ This extension **requires** [Wayland Scroll Factor (WSF)](https://github.com/dan
 
 Follow the [WSF installation guide](https://github.com/daniel-g-carrasco/wayland-scroll-factor#installation) for your distribution:
 
-- **Arch Linux**: Available via AUR
-- **Ubuntu/Debian**: Build from source (requires `meson`, `libinput-dev`)
-- **Fedora**: Build from source
+- **Arch Linux**: from the AUR (`wayland-scroll-factor`)
+- **Fedora**: from COPR (`daniel-g-carrasco/wayland-scroll-factor`)
+- **Ubuntu/Debian**: the `.deb` from the [WSF releases page](https://github.com/daniel-g-carrasco/wayland-scroll-factor/releases)
 
 After installation, enable the preload library:
 
@@ -43,6 +43,18 @@ curl -fsSL https://raw.githubusercontent.com/ritesh-777/touchpad-speed-control/m
 Then log out and back in for changes to take effect.
 
 To update to the latest version, run the same command again — it will automatically pull the latest changes.
+
+## Getting Started
+
+1. Install WSF, run `wsf enable`, and log out and back in ([Prerequisites](#prerequisites)).
+2. Install the extension and open its settings: in the Extensions app, find Touchpad Speed Control and click the gear.
+3. In the **Vertical** tab, set the **Global speed** to what feels right in most apps.
+4. Fix the apps that still scroll too fast or too slow, either way:
+   - set their slider under **Applications**, or
+   - while using the app, open the **Touchpad** tile's menu in Quick Settings and press − / +.
+5. Optionally, let the extension measure your apps so a swipe scrolls the same distance everywhere: see [Matching Apps Automatically](#matching-apps-automatically).
+
+Apps whose speed differs from the global speed are listed first in each tab, so you can always see what you have changed. To give a group of apps one speed, such as all Brave web apps, add a rule like `brave-*`.
 
 ## Usage
 
@@ -70,7 +82,7 @@ The settings interface is organized into three tabs:
 Controls vertical (up/down) scroll speed:
 - **Global speed** — The default scroll speed. Moving it sets every app to the same speed (calibrated apps keep their ratio to the reference).
 - **Rules** — Give every app whose ID matches a wildcard rule the same speed, including apps installed later. `*` matches anything and `?` one character; for example `brave-*` covers every Brave web app. Rules ignore upper/lower case.
-- **Per-App Sliders** — Individual scroll speed controls for each installed application. Apps with custom values override rules and the global factor. Hover over a value to see which rule set it.
+- **Per-App Sliders** — Individual scroll speed controls for each installed application. Apps with custom values override rules and the global factor. Hover over a value to see which rule set it. Apps whose speed differs from the global speed are listed first, under **Changed speed**; the list is regrouped when you open the tab. Speeds changed elsewhere, such as from Quick Settings or by calibration, show up while the window is open.
 
 #### 3. Horizontal Scroll
 

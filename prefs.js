@@ -69,16 +69,34 @@ class SettingsUI {
         this._settings = extension.getSettings();
         this._apps = this._loadApps();
         this._lists = {};
+        this._pages = {};
         this._globalRows = {};
         this._ruleGroups = {};
         this._ruleRows = {v: [], h: []};
+        this._rows = {v: [], h: []};
+        this._stale = {v: false, h: false};
+        this._refreshSources = {};
 
         window.add(this._buildGeneralPage());
         window.add(this._buildAxisPage('v'));
         window.add(this._buildAxisPage('h'));
+
+        // Speeds also change outside this window: in Quick Settings, by
+        // calibration, and when the extension keeps matched apps in step with
+        // the reference
+        this._factorHandlers = Object.entries(AXES).flatMap(([axis, {factors, global}]) =>
+            [factors, global].map(key => this._settings.connect(`changed::${key}`, () => this._scheduleRefresh(axis))));
+        window.connect('notify::visible-page', () => {
+            for (const axis of Object.keys(AXES)) {
+                if (this._stale[axis] && window.visible_page === this._pages[axis])
+                    this._render(axis);
+            }
+        });
         window.connect('close-request', () => {
-            for (const id of this._calibrationHandlers)
+            for (const id of [...this._calibrationHandlers, ...this._factorHandlers])
                 this._settings.disconnect(id);
+            for (const source of Object.values(this._refreshSources))
+                GLib.source_remove(source);
             return false;
         });
     }
@@ -151,7 +169,8 @@ class SettingsUI {
 
         const globalGroup = new Adw.PreferencesGroup({
             title: _('%s Scroll').replace('%s', name),
-            description: _('Speed for apps without their own setting. Moving it sets every app to the same speed.'),
+            description: _('Speed for apps without their own setting. Moving it sets every app to the same speed. ' +
+                'To set apps by measuring them instead, see Calibration in the General tab.'),
         });
         const actions = new Gtk.Box({spacing: 6});
         for (const [label, callback] of [
@@ -207,6 +226,7 @@ class SettingsUI {
         }
         page.add(apps);
 
+        this._pages[axis] = page;
         this._render(axis);
         return page;
     }
@@ -251,6 +271,11 @@ class SettingsUI {
             adjustment.value = newValue;
             row.quiet = false;
         };
+        row.setTooltip = text => {
+            label.tooltip_text = text;
+        };
+        // A change waiting to be saved: the user is adjusting this row
+        row.isEditing = () => source !== 0;
         return row;
     }
 
@@ -276,15 +301,19 @@ class SettingsUI {
         const globalFactor = this._settings.get_double(global);
         this._globalRows[axis].setValue(globalFactor);
 
+        this._rows[axis] = [];
         const row = (title, id, extra) => {
             const resolved = resolveFactor(factors, id, globalFactor);
-            return this._factorRow({
+            const factorRow = this._factorRow({
                 title,
                 value: resolved.factor,
-                tooltip: ['pattern', 'partial'].includes(resolved.source) ? _('Set by %s').replace('%s', resolved.key) : null,
+                tooltip: this._sourceTooltip(resolved),
                 onChange: value => this._setAppFactor(axis, id, value),
                 ...extra,
             });
+            factorRow.factorId = id;
+            this._rows[axis].push(factorRow);
+            return factorRow;
         };
 
         const sections = splitChangedApps(this._apps, factors, globalFactor);
@@ -311,6 +340,47 @@ class SettingsUI {
             this._ruleGroups[axis].add(ruleRow);
             return ruleRow;
         });
+        this._stale[axis] = false;
+    }
+
+    _sourceTooltip(resolved) {
+        return ['pattern', 'partial'].includes(resolved.source) ? _('Set by %s').replace('%s', resolved.key) : null;
+    }
+
+    // Changes often come in bursts (several keys, or the extension answering
+    // a write from this window), so they are handled once, when idle
+    _scheduleRefresh(axis) {
+        this._refreshSources[axis] ??= GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
+            delete this._refreshSources[axis];
+            this._refresh(axis);
+            return GLib.SOURCE_REMOVE;
+        });
+    }
+
+    // A tab that is not showing is redrawn, which also regroups its apps. The
+    // tab in view only gets the new values, so no row moves while it may be
+    // in use; it is redrawn the next time it is shown. A slider being
+    // adjusted keeps its value.
+    _refresh(axis) {
+        const {factors: key, global} = AXES[axis];
+        const factors = this._settings.get_value(key).deep_unpack();
+        const rules = Object.keys(factors).filter(isPattern).sort();
+        const shownRules = this._ruleRows[axis].map(ruleRow => ruleRow.factorId);
+        if (this._window.visible_page !== this._pages[axis] || rules.join('\n') !== shownRules.join('\n')) {
+            this._render(axis);
+            return;
+        }
+
+        const globalFactor = this._settings.get_double(global);
+        if (!this._globalRows[axis].isEditing())
+            this._globalRows[axis].setValue(globalFactor);
+        for (const factorRow of this._rows[axis]) {
+            const resolved = resolveFactor(factors, factorRow.factorId, globalFactor);
+            factorRow.setTooltip(this._sourceTooltip(resolved));
+            if (!factorRow.isEditing())
+                factorRow.setValue(resolved.factor);
+        }
+        this._stale[axis] = true;
     }
 
     // Writes factors for one axis, keeping calibrated apps matched to the reference
@@ -389,11 +459,22 @@ class SettingsUI {
     _buildCalibrationGroup() {
         this._calibrationGroup = new Adw.PreferencesGroup({
             title: _('Calibration'),
-            description: _('Match apps to one reference app so a swipe scrolls the same distance everywhere. ' +
-                'To measure an app, open a long page in it, click into it, and choose "Use … as scroll reference" or ' +
-                '"Match …" in the Touchpad tile\'s menu in Quick Settings. For horizontal scrolling, also choose ' +
+            description: _('Make a swipe scroll the same distance in every app:\n' +
+                '1. Open a long page in an app whose scrolling you like, and click into it.\n' +
+                '2. In Quick Settings, open the Touchpad tile\'s menu and choose "Use … as scroll reference".\n' +
+                '3. Do the same in each other app, choosing "Match … to …".\n' +
+                'Matched apps then follow the reference app\'s speed. For sideways scrolling, also choose ' +
                 '"Measure horizontal scrolling" on something that scrolls sideways.'),
         });
+        // Calibration runs from the tile's menu, so it is impossible without the tile
+        const tileOff = new Adw.ActionRow({
+            title: _('The Quick Settings tile is turned off'),
+            subtitle: _('Turn on "Quick Settings tile" above to calibrate.'),
+        });
+        tileOff.add_prefix(new Gtk.Image({icon_name: 'dialog-warning-symbolic'}));
+        this._settings.bind('show-quick-settings', tileOff, 'visible',
+            Gio.SettingsBindFlags.GET | Gio.SettingsBindFlags.INVERT_BOOLEAN);
+        this._calibrationGroup.add(tileOff);
         const clear = new Gtk.Button({label: _('Clear'), valign: Gtk.Align.CENTER, css_classes: ['flat'],
             tooltip_text: _('Forget all measurements. Speeds stay as they are.')});
         clear.connect('clicked', () => {
